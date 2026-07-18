@@ -1,0 +1,12 @@
+sounddevice
+soundfile
+numpy
+keyboard
+pyperclip
+httpx
+pystray
+Pillow
+fastapi
+uvicorn
+pytest
+python-multipart

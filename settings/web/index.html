@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>語音工具 設定</title>
+<style>
+  body { font-family: "Microsoft JhengHei", sans-serif; max-width: 720px;
+         margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; border-bottom: 1px solid #ddd; padding-bottom: .3rem;
+       margin-top: 2rem; }
+  label { display: block; margin: .6rem 0 .2rem; font-weight: bold; }
+  input[type=text], input[type=password], select {
+    width: 100%; padding: .4rem; box-sizing: border-box; }
+  textarea { width: 100%; min-height: 90px; box-sizing: border-box;
+             font-family: inherit; }
+  button { padding: .4rem 1rem; margin-top: .5rem; cursor: pointer; }
+  .mode { border: 1px solid #ddd; border-radius: 6px; padding: .8rem;
+          margin: .8rem 0; }
+  .mode-head { display: flex; justify-content: space-between;
+               align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  td, th { border: 1px solid #ddd; padding: .4rem; vertical-align: top;
+           text-align: left; }
+  #status { position: fixed; top: 1rem; right: 1rem; background: #2a7;
+            color: #fff; padding: .5rem 1rem; border-radius: 6px;
+            display: none; }
+</style>
+</head>
+<body>
+<div id="status">已儲存</div>
+<h1>語音工具 設定</h1>
+
+<h2>API Keys（只存本機 config.json）</h2>
+<label>Groq API Key</label>
+<input type="password" id="groq_api_key">
+<label>OpenAI API Key</label>
+<input type="password" id="openai_api_key">
+
+<h2>轉錄與潤稿</h2>
+<label>STT 供應商</label>
+<select id="stt_provider">
+  <option value="groq">Groq（whisper-large-v3-turbo）</option>
+  <option value="openai">OpenAI（whisper-1）</option>
+</select>
+<label>潤稿 LLM 模型（Groq）</label>
+<input type="text" id="llm_model">
+<label>使用中的潤稿模式</label>
+<select id="active_mode"></select>
+
+<h2>快捷鍵與錄音</h2>
+<label>錄音快捷鍵（keyboard 套件鍵名，例：f9。避免用 right alt，會與 left alt 混觸）</label>
+<input type="text" id="hotkey">
+<label>錄音方式</label>
+<select id="record_mode">
+  <option value="hold">按住說話（放開結束）</option>
+  <option value="toggle">按一下開始、再按一下結束</option>
+</select>
+<label><input type="checkbox" id="sounds" style="width:auto"> 提示音</label>
+
+<button id="save">儲存設定</button>
+
+<h2>潤稿模式</h2>
+<p style="color:#666;font-size:.85rem">模式內容第一行可寫 <code>lang: en</code>
+指定該模式的轉錄語言（不寫 = 中文）。</p>
+<div id="modes"></div>
+<label>新增模式名稱</label>
+<input type="text" id="new_mode_name" placeholder="例如：翻譯成英文">
+<button id="add_mode">新增模式</button>
+
+<h2>檔案轉錄</h2>
+<label>選擇語音檔（wav / mp3 / m4a / ogg / flac / webm，≤24MB）</label>
+<input type="file" id="audio_file"
+       accept=".wav,.mp3,.m4a,.ogg,.flac,.webm,audio/*">
+<label>語言</label>
+<select id="file_lang">
+  <option value="mode">跟著目前模式</option>
+  <option value="zh">中文</option>
+  <option value="en">英文</option>
+  <option value="auto">自動偵測</option>
+</select>
+<button id="transcribe_file">開始轉錄</button>
+<span id="file_status"></span>
+<textarea id="file_result" placeholder="轉錄結果會顯示在這裡"></textarea>
+<button id="copy_result">複製結果</button>
+
+<h2>最近記錄</h2>
+<button id="reload_history">重新整理</button>
+<table id="history">
+  <thead><tr><th>時間</th><th>模式</th><th>原始轉錄</th><th>潤稿後</th></tr></thead>
+  <tbody></tbody>
+</table>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(
+  /[&<>]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+const FIELDS = ["groq_api_key", "openai_api_key", "stt_provider",
+                "llm_model", "hotkey", "record_mode", "active_mode"];
+
+function flash(msg) {
+  const el = $("status");
+  el.textContent = msg;
+  el.style.display = "block";
+  setTimeout(() => { el.style.display = "none"; }, 1500);
+}
+
+async function loadConfig() {
+  const cfg = await (await fetch("/api/config")).json();
+  for (const f of FIELDS) if ($(f)) $(f).value = cfg[f] ?? "";
+  $("sounds").checked = !!cfg.sounds;
+  return cfg;
+}
+
+async function saveConfig() {
+  const body = {};
+  for (const f of FIELDS) body[f] = $(f).value;
+  body.sounds = $("sounds").checked;
+  const resp = await fetch("/api/config", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body),
+  });
+  if (resp.ok) {
+    flash("已儲存，立即生效");
+  } else {
+    const err = await resp.json().catch(() => ({}));
+    flash("儲存失敗：" + (err.detail || resp.status));
+  }
+}
+
+async function loadModes() {
+  const modes = await (await fetch("/api/modes")).json();
+  const sel = $("active_mode");
+  const current = sel.value;
+  sel.innerHTML = modes.map(m => `<option>${esc(m.name)}</option>`).join("");
+  if (current) sel.value = current;
+
+  $("modes").innerHTML = "";
+  for (const m of modes) {
+    const div = document.createElement("div");
+    div.className = "mode";
+    div.innerHTML = `
+      <div class="mode-head"><strong></strong>
+        <span><button class="save-mode">儲存</button>
+        <button class="del-mode">刪除</button></span></div>
+      <textarea></textarea>`;
+    div.querySelector("strong").textContent = m.name;
+    div.querySelector("textarea").value = m.prompt;
+    div.querySelector(".save-mode").onclick = async () => {
+      await fetch(`/api/modes/${encodeURIComponent(m.name)}`, {
+        method: "PUT",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({prompt: div.querySelector("textarea").value}),
+      });
+      flash(`模式「${m.name}」已儲存`);
+    };
+    div.querySelector(".del-mode").onclick = async () => {
+      if (!confirm(`確定刪除模式「${m.name}」？`)) return;
+      const resp = await fetch(`/api/modes/${encodeURIComponent(m.name)}`,
+                  {method: "DELETE"});
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        flash("刪除失敗：" + (err.detail || resp.status));
+        return;
+      }
+      await loadModes();
+    };
+    $("modes").appendChild(div);
+  }
+}
+
+async function loadHistory() {
+  const records = await (await fetch("/api/history?limit=20")).json();
+  $("history").querySelector("tbody").innerHTML = records.map(r => `
+    <tr><td>${esc(r.time)}</td><td>${esc(r.mode)}</td>
+    <td>${esc(r.raw)}</td><td>${esc(r.refined)}</td></tr>`).join("");
+}
+
+$("save").onclick = saveConfig;
+$("add_mode").onclick = async () => {
+  const name = $("new_mode_name").value.trim();
+  if (!name) return;
+  const resp = await fetch(`/api/modes/${encodeURIComponent(name)}`, {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({prompt: ""}),
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    flash("新增失敗：" + (err.detail || resp.status));
+    return;
+  }
+  $("new_mode_name").value = "";
+  await loadModes();
+};
+$("transcribe_file").onclick = async () => {
+  const f = $("audio_file").files[0];
+  if (!f) { flash("請先選擇檔案"); return; }
+  const btn = $("transcribe_file");
+  btn.disabled = true;
+  $("file_status").textContent = "轉錄中…（大檔可能需要一兩分鐘）";
+  try {
+    const fd = new FormData();
+    fd.append("file", f);
+    fd.append("language", $("file_lang").value);
+    const resp = await fetch("/api/transcribe", {method: "POST", body: fd});
+    const body = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      $("file_status").textContent = "";
+      flash("轉錄失敗：" + (body.detail || resp.status));
+      return;
+    }
+    $("file_result").value = body.text;
+    $("file_status").textContent = "完成";
+    await loadHistory();
+  } finally {
+    btn.disabled = false;
+  }
+};
+$("copy_result").onclick = async () => {
+  await navigator.clipboard.writeText($("file_result").value);
+  flash("已複製");
+};
+$("reload_history").onclick = loadHistory;
+
+(async () => {
+  try { await loadModes(); } catch (e) { flash("載入模式失敗"); }
+  try { await loadConfig(); } catch (e) { flash("載入設定失敗"); }
+  try { await loadHistory(); } catch (e) { flash("載入記錄失敗"); }
+})();
+</script>
+</body>
+</html>

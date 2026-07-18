@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+config.json
+history.jsonl
+recordings/
+.pytest_cache/
+server_error.log
+*.bak
+Thumbs.db
+Desktop.ini

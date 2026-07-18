@@ -1,0 +1,15 @@
+{
+  "groq_api_key": "",
+  "openai_api_key": "",
+  "stt_provider": "groq",
+  "stt_model_groq": "whisper-large-v3-turbo",
+  "stt_model_openai": "whisper-1",
+  "stt_language": "zh",
+  "stt_prompt": "以下是繁體中文的口述內容。",
+  "llm_model": "llama-3.3-70b-versatile",
+  "hotkey": "f9",
+  "record_mode": "hold",
+  "active_mode": "預設",
+  "server_port": 8765,
+  "sounds": true
+}
