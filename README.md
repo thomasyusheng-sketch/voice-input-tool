@@ -1,157 +1,291 @@
-# voice-input-tool（語音工具）
+# 語音工具（voice-input-tool）
 
-> A Windows tray app for AI voice typing: hold a hotkey, speak, release — your
-> words are transcribed, polished by an LLM, and typed straight into whatever
-> app has focus.
+> Windows 系統匣常駐的 AI 語音輸入工具：**按住快捷鍵說話，放開後文字直接出現在游標處**。
+> 自動轉錄、由 LLM 潤稿去除贅字，用你自己的 API key，潤稿規則就是一個 Markdown 檔。
 
-## What & Why
+說話比打字快，但直接轉錄出來的逐字稿滿是「嗯、呃、那個」和講到一半改口的殘句。
+這個工具把中間那段補起來：錄音 → 轉錄 → LLM 依你設定的規則潤稿 → 文字打進當前視窗。
 
-Speaking is faster than typing, but raw transcription is full of filler words
-and false starts. This tool closes that gap: it records while you hold a key,
-transcribes the audio, runs the result through an LLM that cleans it up, and
-types the finished text wherever your cursor is.
+---
 
-Every "polish mode" is just a markdown file whose contents are the system
-prompt — edit the file, change the behaviour. An empty mode file means raw
-transcription with no rewriting at all. You supply your own API key, so you
-control which provider sees your audio and what it costs.
+## 目錄
 
-Built for zh-TW dictation first, but any Whisper-supported language works via
-per-mode `lang:` metadata.
+- [功能特色](#功能特色)
+- [系統需求](#系統需求)
+- [安裝](#安裝)
+- [啟動與日常使用](#啟動與日常使用)
+- [功能詳細介紹](#功能詳細介紹)
+- [設定項目說明](#設定項目說明)
+- [疑難排解](#疑難排解)
+- [已知限制](#已知限制)
+- [隱私](#隱私)
+- [專案結構與開發](#專案結構與開發)
 
-## Features
+---
 
-- **Hold-to-talk** global hotkey (default `F9`), text lands at the cursor
-- **Swappable polish modes** — `modes/*.md`, each file's content is its prompt
-- **Pluggable STT** — Groq or OpenAI Whisper, switchable in settings
-- **Local web settings page** (FastAPI, bound to `127.0.0.1` only)
-- **File transcription** — upload audio (≤24MB) and get a transcript
-- **History log** of raw vs. polished text (`history.jsonl`, local only)
-- 82 pytest tests; STT/LLM calls are mocked, no live API needed to run them
+## 功能特色
 
-## Quick Start
+| 功能 | 說明 |
+|------|------|
+| 🎙️ **按住說話** | 全域快捷鍵（預設 `F9`），放開後約 1~3 秒文字上屏，任何視窗都能用 |
+| ✍️ **可自訂潤稿** | 每個模式就是一個 `.md` 檔，內容即 LLM 指令，想改行為直接改字 |
+| 🌐 **多語言轉錄** | 模式可指定語言（如英文逐字稿），中英文各自切換 |
+| 📁 **檔案轉錄** | 上傳錄音檔（≤24MB）轉逐字稿，適合會議錄音、語音備忘 |
+| ⚙️ **網頁設定頁** | 本機瀏覽器操作，分頁籤介面，深淺色自動切換 |
+| 📜 **歷史記錄** | 原始轉錄 vs 潤稿後對照，全部存在本機 |
+| 🔑 **自帶金鑰** | 用你自己的 Groq / OpenAI API key，成本與資料流向你自己掌握 |
+
+---
+
+## 系統需求
+
+- **Windows 10 / 11**（使用 Windows 專屬 API：系統匣、全域快捷鍵、提示音）
+- **Python 3.10 以上**（開發於 3.11）
+- **一支麥克風**
+- **Groq API key**（免費額度充足，[console.groq.com/keys](https://console.groq.com/keys) 申請）
+
+---
+
+## 安裝
+
+### 1. 取得程式碼
+
+```bash
+git clone https://github.com/thomasyusheng-sketch/voice-input-tool.git
+cd voice-input-tool
+```
+
+### 2. 建立虛擬環境並安裝依賴
 
 ```bash
 python -m venv venv
 venv\Scripts\pip install -r requirements.txt
+```
+
+### 3. 取得 Groq API key
+
+到 [console.groq.com/keys](https://console.groq.com/keys) 註冊並建立一把 key（格式 `gsk_...`）。
+免費方案的額度對個人日常使用綽綽有餘。
+
+### 4. 首次啟動並填入金鑰
+
+```bash
 venv\Scripts\python main.py
 ```
 
-Then open the tray icon → settings → paste your Groq API key (or copy
-`config.example.json` to `config.json` and fill it in). Hold `F9` and talk.
+啟動後右下角系統匣會出現一個**灰色麥克風圖示**。右鍵 →「開啟設定」→ 瀏覽器開啟設定頁 →
+在「一般設定」分頁貼上 Groq API key → 按「儲存設定」。
 
-## Structure
+> 也可以直接複製 `config.example.json` 為 `config.json`，手動填入金鑰。
+> `config.json` 已被 gitignore，不會進版控。
 
-| Path | Purpose |
-|------|---------|
-| `main.py` | Entry point: tray + hotkey listener + settings server |
-| `core/recorder.py` | Audio capture (sounddevice, 16 kHz mono, silence gate) |
-| `core/stt.py` | Cloud transcription (Groq / OpenAI Whisper) |
-| `core/refiner.py` | LLM polishing using the active mode's prompt |
-| `core/injector.py` | Text insertion (clipboard + Ctrl+V, clipboard restored) |
-| `core/pipeline.py` | Orchestration and error degradation |
-| `settings/server.py` | FastAPI settings API + file transcription |
-| `settings/web/index.html` | Settings page UI |
-| `modes/*.md` | Polish modes — filename is the mode, content is the prompt |
-| `docs/superpowers/` | Design spec, implementation plans, progress log |
+### 5. （建議）建立桌面捷徑
 
-## Privacy
+雙擊專案內的 **`建立桌面捷徑.bat`**，會在桌面產生「語音工具」捷徑。
+之後雙擊捷徑即可啟動，且**不會留下黑色終端機視窗**（用 `pythonw.exe` 執行）。
 
-Audio and text go to the STT/LLM provider **you** configure, using **your** key.
-Nothing goes anywhere else. `config.json` (your key), `history.jsonl`, and
-`recordings/` stay on your machine and are gitignored. This tool does not
-collect surrounding window or cursor context.
+### 6. （選用）設定開機自動啟動
+
+按 `Win + R` → 輸入 `shell:startup` → Enter，把桌面那個捷徑**複製一份**進去。
+之後開機就會自動常駐系統匣。
 
 ---
 
-# 繁體中文說明
+## 啟動與日常使用
 
-Windows 系統匣常駐的 AI 語音輸入工具：按住快捷鍵說話，放開後自動
-轉錄（Groq / OpenAI Whisper）、由 Groq LLM 依當前模式潤稿，文字直接
-貼入游標所在處。
+**啟動**：雙擊桌面「語音工具」捷徑（或 `venv\Scripts\python main.py`）
 
-## 安裝
+**用法**：
+1. 把游標點到任何要輸入文字的地方（記事本、瀏覽器、聊天視窗、程式碼編輯器…）
+2. **按住 `F9`** 開始說話（會有提示音、系統匣圖示變紅）
+3. **放開 `F9`**，等 1~3 秒，潤稿後的文字自動出現在游標處
 
-    python -m venv venv
-    venv\Scripts\pip install -r requirements.txt
+**切換潤稿模式**：系統匣圖示右鍵 →「模式」→ 選一個
 
-首次執行前，複製 `config.example.json` 為 `config.json` 並填入 Groq API
-key（或先啟動，再從設定頁填）。
+**結束程式**：系統匣圖示右鍵 →「結束」
 
-## 啟動
+---
 
-雙擊桌面的「**語音工具**」捷徑即可（不會留終端機視窗）。若捷徑不見了，
-雙擊專案裡的 `建立桌面捷徑.bat` 重建。
+## 功能詳細介紹
 
-也可從終端機啟動：
+### 1. 語音聽寫（核心功能）
 
-    venv\Scripts\python main.py
+按住快捷鍵錄音，放開後自動完成整條流程：
 
-（背景常駐請用 `venv\Scripts\pythonw.exe main.py`，見「開機自啟」。）
+```
+錄音 → 音量檢查 → Whisper 轉錄 → LLM 潤稿 → 貼到游標處 → 寫入歷史
+```
 
-第一次使用：系統匣圖示 →「開啟設定」→ 填入 Groq API key。
+貼上的方式是「複製到剪貼簿 → 模擬 Ctrl+V → 還原你原本的剪貼簿」，所以幾乎所有視窗都能用。
 
-## 預設操作
+**內建的防呆**：
+- 按太快（<0.3 秒）視為誤觸，直接忽略
+- 錄到靜音（音量過低）不送轉錄，避免 Whisper 對著無聲音訊產生幻覺文字
+- 轉錄失敗自動重試一次；仍失敗會保留音檔並播錯誤提示音
+- 潤稿失敗會自動降級成「貼上原始逐字稿」，不會讓你白講一次
 
-- 按住 `F9` 說話，放開後約 1~3 秒文字上屏（快捷鍵可在設定頁改）
-- 系統匣「模式」切換潤稿模式
-- `modes/*.md` 檔案內容就是該模式的 system prompt，直接編輯即可；
-  空檔案 = 不潤稿，直接輸出原始轉錄
-- 設定頁：http://127.0.0.1:8765 （僅本機可連，API key 只存在本機）
+### 2. 潤稿模式
 
-## 潤稿模式
+`modes/` 資料夾裡每個 `.md` 檔就是一個模式：**檔名 = 模式名，檔案內容 = 給 LLM 的指令**。
+想改潤稿行為，直接編輯檔案即可，不用改程式。
 
-`modes/` 資料夾每個 `.md` 檔是一個模式，檔名是模式名、內容是 prompt。
-預設附四個：
+內建四個模式：
 
-- `預設`：整理成通順書面中文、刪贅字、修正改口
-- `直輸不潤稿`：空 prompt，原始轉錄直接上屏
-- `英文逐字稿`：切到此模式講英文，輸出英文逐字稿（不潤稿）
-- `書面正式`：改寫成正式 Email／文件語氣
+| 模式 | 用途 |
+|------|------|
+| `預設` | 整理成通順的繁體中文書面文字，刪贅字、修正改口、加標點 |
+| `直輸不潤稿` | 空內容 = 不經過 LLM，原始逐字稿直接上屏（最快） |
+| `英文逐字稿` | 講英文時切到這個，輸出英文逐字稿 |
+| `書面正式` | 改寫成正式 Email／公文語氣 |
 
-**模式可指定轉錄語言**：模式檔第一行寫 `lang: en`（或其他 ISO 語言碼），
-該模式的聽寫就用那個語言轉錄；不寫 = 中文。第一行之後才是潤稿 prompt。
+**指定轉錄語言**：模式檔的**第一行**可以寫 `lang: en`，該模式就會用英文轉錄
+（其他 ISO 語言碼也可以，如 `lang: ja`）。不寫這行 = 用設定裡的預設語言（中文）。
+第二行以後才是潤稿指令。
 
-## 檔案轉錄
+例如你想做一個「英文潤稿」模式，新增一個模式後內容寫：
 
-設定頁的「檔案轉錄」區塊可上傳語音檔（wav / mp3 / m4a / ogg / flac /
-webm，**單檔上限 24MB**，約 25 分鐘的 m4a），選擇語言後轉出逐字稿，
-可一鍵複製，並寫入歷史記錄。只轉錄不潤稿；超過 24MB 請先切短或壓縮。
+```markdown
+lang: en
+You are a dictation editor. Clean up the transcript: remove fillers,
+fix false starts, add punctuation. Output only the cleaned text.
+```
 
-## 開機自啟
+### 3. 檔案轉錄
 
-`Win+R` → `shell:startup` → 放入一個捷徑，目標設為：
+設定頁「檔案轉錄」分頁可以上傳現成的錄音檔轉成逐字稿：
 
-    <專案路徑>\venv\Scripts\pythonw.exe <專案路徑>\main.py
+- 支援格式：wav / mp3 / m4a / ogg / flac / webm
+- **單檔上限 24MB**（約 25 分鐘的 m4a）
+- 可選轉錄語言（跟著目前模式 / 中文 / 英文 / 自動偵測）
+- 轉完可一鍵複製，並自動寫入歷史記錄
+- **只轉錄、不潤稿**（想潤稿可把結果貼回聊天工具處理）
 
-（用 `pythonw.exe` 才不會留一個黑色終端機視窗。）
+適合拿來處理手機錄音、會議錄音、語音備忘錄。超過 24MB 請先切短或壓縮。
 
-## 測試
+### 4. 設定頁
 
-    venv\Scripts\python -m pytest tests -v
+系統匣「開啟設定」開啟 `http://127.0.0.1:8765`，**僅本機可連**，分成四個分頁：
 
-## 資料位置（皆在專案資料夾，不上雲）
+- **一般設定** — API keys、STT 供應商、潤稿模型、快捷鍵、錄音方式、提示音
+- **潤稿模式** — 線上編輯每個模式的內容、新增、刪除
+- **檔案轉錄** — 上傳音檔轉逐字稿
+- **歷史記錄** — 最近 20 筆，原始轉錄與潤稿後對照
 
-- `config.json`：設定與 API key（已 gitignore）
-- `history.jsonl`：聽寫歷史（原始／潤稿對照，設定頁可查看）
-- `recordings/`：僅在轉錄失敗時保留的音檔，成功即刪
+介面會**自動跟隨系統深淺色主題**。
+
+### 5. 歷史記錄
+
+每次聽寫與檔案轉錄都會記錄在 `history.jsonl`（純本機檔案），包含原始逐字稿、潤稿後文字、
+使用的模式、時間。設定頁可直接檢視對照，用來確認潤稿有沒有改壞你的意思。
+
+---
+
+## 設定項目說明
+
+| 項目 | 說明 |
+|------|------|
+| **Groq API Key** | 必填。轉錄與潤稿都用它 |
+| **OpenAI API Key** | 選填。只有把 STT 供應商切成 OpenAI 時才需要 |
+| **STT 供應商** | `Groq`（whisper-large-v3-turbo，較快）或 `OpenAI`（whisper-1） |
+| **潤稿 LLM 模型** | 預設 `llama-3.3-70b-versatile`，可改成 Groq 上的其他模型 |
+| **使用中的潤稿模式** | 也可從系統匣「模式」切換 |
+| **錄音快捷鍵** | 預設 `f9`。建議用功能鍵，**別用 Alt / Ctrl / Shift**（原因見已知限制） |
+| **錄音方式** | 按住說話（放開結束）／按一下開始、再按一下結束 |
+| **提示音** | 開始、結束、錯誤的提示音開關 |
+
+設定儲存後**立即生效**，不需要重新啟動程式。
+
+---
+
+## 疑難排解
+
+**設定頁打不開／看起來是舊版**
+按 `Ctrl + F5` 強制重新整理。若仍打不開，確認系統匣圖示存在（程式有在跑），
+並檢查專案資料夾有沒有 `server_error.log`。
+
+**按快捷鍵沒反應**
+確認系統匣有圖示；檢查快捷鍵有沒有被其他軟體佔用（換成 `f8`、`f10` 試試）。
+某些需要系統管理員權限的視窗（如工作管理員）中，全域快捷鍵可能失效。
+
+**講完話但文字沒出現**
+- 若聽到低沉的錯誤提示音 → 轉錄失敗（檢查網路與 API key）
+- 若完全沒反應 → 可能被靜音門檻擋掉（講太小聲），或按住時間太短（<0.3 秒）
+- 開設定頁看「歷史記錄」，若有記錄但文字沒上屏，通常是貼上被目標視窗擋掉
+
+**貼上的是我之前複製的東西**
+目標程式處理貼上太慢，剪貼簿被提早還原。可調大 `core/injector.py` 的 `restore_delay`。
+
+**程式開了兩個**
+程式有單一實例防護，第二次啟動會跳提示並自動退出，這是正常的。
+
+---
 
 ## 已知限制
 
-- **剪貼簿圖片會被覆蓋**：聽寫用「複製→貼上→還原剪貼簿」的方式插入
-  文字。若貼上前剪貼簿裡是圖片（非文字），還原會失敗——因為讀不回也
-  存不回非文字內容，你的圖片會被聽寫文字取代。純文字剪貼簿不受影響。
-- **`config.json` 若損毀無法開啟**：設定寫入不是原子操作，若在寫入
-  當下斷電／強制關機，`config.json` 可能半寫入而讓程式起不來。刪掉
-  `config.json` 即可回到預設值（API key 需重填）。
-- **修飾鍵（Alt / Ctrl / Shift）不適合當快捷鍵**：`keyboard` 套件裡
-  左右修飾鍵共用同一個基礎掃描碼（例如 left/right alt 都含掃描碼 56），
-  所以設 `right alt` 會連 `left alt` 也觸發；`right alt` 在部分鍵盤還是
-  AltGr，貼上時殘留的修飾鍵會讓 Ctrl+V 變成 Ctrl+Alt+V 而貼不上。預設
-  用 `F9`（獨立掃描碼）就沒這些問題，建議快捷鍵挑功能鍵或其他非修飾鍵。
-- **對著靜音會被忽略**：低於音量門檻（RMS 100）的錄音視為沒說話、不送
-  轉錄，避免 Whisper 對靜音幻覺出無關文字（例如日文「字幕視聴…」）。
-  若你講話很小聲卻常被忽略，可調低 `core/recorder.py` 的 `SILENCE_RMS`。
-- **潤稿延遲**：轉錄與潤稿都走雲端 API，各自逾時上限 60 秒；轉錄失敗會
-  重試一次，所以最壞情況約 3 分鐘（轉錄逾時重試＋潤稿）才回饋。網路
-  不穩時可切到「直輸不潤稿」關閉潤稿以省一段延遲。
+- **剪貼簿圖片會被覆蓋**：聽寫用「複製→貼上→還原剪貼簿」插入文字。若貼上前剪貼簿裡是
+  圖片（非文字），還原會失敗——因為讀不回也存不回非文字內容，你的圖片會被聽寫文字取代。
+  純文字剪貼簿不受影響。
+- **修飾鍵不適合當快捷鍵**：`keyboard` 套件裡左右修飾鍵共用同一個基礎掃描碼
+  （left/right alt 都含掃描碼 56），所以設 `right alt` 會連 `left alt` 也觸發；
+  `right alt` 在部分鍵盤還是 AltGr，貼上時殘留的修飾鍵會讓 Ctrl+V 變成 Ctrl+Alt+V 而貼不上。
+  預設的 `F9` 是獨立掃描碼，沒有這些問題。
+- **對著靜音會被忽略**：低於音量門檻（RMS 100）的錄音視為沒說話、不送轉錄，避免 Whisper
+  對靜音幻覺出無關文字。若你講話很小聲卻常被忽略，可調低 `core/recorder.py` 的 `SILENCE_RMS`。
+- **潤稿延遲**：轉錄與潤稿都走雲端 API，各自逾時上限 60 秒；轉錄失敗會重試一次，
+  最壞情況約 3 分鐘才回饋。網路不穩時可切到「直輸不潤稿」省一段延遲。
+- **`config.json` 若損毀無法開啟**：設定寫入不是原子操作，若在寫入當下斷電／強制關機，
+  檔案可能半寫入而讓程式起不來。刪掉 `config.json` 即可回到預設值（API key 需重填）。
+- **不做講者分離**：Whisper 不會標記「誰說的」，多人對話的逐字稿不會有講者標籤。
+
+---
+
+## 隱私
+
+音訊與文字只會送到**你自己設定的** STT / LLM 供應商，使用**你自己的** API key，
+不經過任何其他伺服器。以下檔案全部留在本機且已 gitignore：
+
+- `config.json` — 你的 API key 與設定
+- `history.jsonl` — 聽寫歷史
+- `recordings/` — 僅在轉錄失敗時保留的音檔，成功即刪
+
+設定頁的伺服器只綁定 `127.0.0.1`，區網其他裝置連不進來。
+本工具**不會**蒐集你的視窗標題、游標周圍文字或任何其他脈絡資訊。
+
+---
+
+## 專案結構與開發
+
+| 路徑 | 用途 |
+|------|------|
+| `main.py` | 進入點：系統匣 + 快捷鍵監聽 + 設定伺服器接線 |
+| `core/recorder.py` | 錄音（sounddevice，16kHz 單聲道，含靜音門檻） |
+| `core/stt.py` | 雲端轉錄（Groq / OpenAI Whisper） |
+| `core/refiner.py` | LLM 潤稿，套用當前模式的 prompt |
+| `core/injector.py` | 文字插入（剪貼簿 + Ctrl+V，並還原剪貼簿） |
+| `core/pipeline.py` | 流程編排與錯誤降級 |
+| `settings/server.py` | FastAPI 設定 API + 檔案轉錄端點 |
+| `settings/web/index.html` | 設定頁前端（單檔，無建置流程） |
+| `modes/*.md` | 潤稿模式，檔名即模式名、內容即 prompt |
+| `docs/superpowers/` | 設計文件、實作計畫、進度紀錄 |
+
+### 執行測試
+
+```bash
+venv\Scripts\python -m pytest tests -v
+```
+
+82 個測試，STT / LLM 呼叫全部 mock，不需要真的 API key 或網路即可執行。
+
+---
+
+## 更新紀錄
+
+- **2026-07-18** — 設定頁改版（分頁籤、卡片式、深淺色自動）；新增多語言轉錄（模式 `lang:` 設定）與檔案上傳轉錄
+- **2026-07-13** — 修正 `pythonw` 啟動時設定伺服器無法啟動的問題；加入單一實例防護
+- **2026-07-11** — 首個可用版本：聽寫、潤稿模式、設定頁、歷史記錄
+
+---
+
+## License
+
+MIT — 詳見 [LICENSE](LICENSE)
