@@ -5,92 +5,299 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>語音工具 設定</title>
 <style>
-  body { font-family: "Microsoft JhengHei", sans-serif; max-width: 720px;
-         margin: 2rem auto; padding: 0 1rem; color: #222; }
-  h1 { font-size: 1.4rem; }
-  h2 { font-size: 1.1rem; border-bottom: 1px solid #ddd; padding-bottom: .3rem;
-       margin-top: 2rem; }
-  label { display: block; margin: .6rem 0 .2rem; font-weight: bold; }
-  input[type=text], input[type=password], select {
-    width: 100%; padding: .4rem; box-sizing: border-box; }
-  textarea { width: 100%; min-height: 90px; box-sizing: border-box;
-             font-family: inherit; }
-  button { padding: .4rem 1rem; margin-top: .5rem; cursor: pointer; }
-  .mode { border: 1px solid #ddd; border-radius: 6px; padding: .8rem;
-          margin: .8rem 0; }
-  .mode-head { display: flex; justify-content: space-between;
-               align-items: center; }
-  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-  td, th { border: 1px solid #ddd; padding: .4rem; vertical-align: top;
-           text-align: left; }
-  #status { position: fixed; top: 1rem; right: 1rem; background: #2a7;
-            color: #fff; padding: .5rem 1rem; border-radius: 6px;
-            display: none; }
+  :root {
+    --bg: #f3f5f7; --surface: #ffffff; --text: #1f2933; --muted: #66727e;
+    --border: #e3e8ee; --input-bg: #fbfcfd;
+    --accent: #26a69a; --accent-hover: #219287; --accent-soft: #e2f3f1;
+    --danger: #d64545; --danger-soft: #fdecec;
+    --shadow: 0 1px 3px rgba(16, 42, 67, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10151b; --surface: #1a222c; --text: #e6ebf0; --muted: #93a1af;
+      --border: #2c3947; --input-bg: #141b23;
+      --accent: #2fc4b2; --accent-hover: #3ad6c3; --accent-soft: #17332f;
+      --danger: #e55c5c; --danger-soft: #3a1d1d;
+      --shadow: 0 1px 3px rgba(0, 0, 0, .35);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+    background: var(--bg); color: var(--text);
+    max-width: 780px; margin: 0 auto; padding: 1.5rem 1rem 3rem;
+  }
+  /* ── 頁首 ── */
+  header { display: flex; align-items: center; gap: .8rem; margin: .5rem 0 1.2rem; }
+  .logo {
+    width: 44px; height: 44px; border-radius: 12px; background: var(--accent);
+    display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .logo svg { width: 24px; height: 24px; }
+  h1 { font-size: 1.3rem; margin: 0; }
+  header p { margin: .1rem 0 0; color: var(--muted); font-size: .82rem; }
+
+  /* ── 頁籤 ── */
+  nav {
+    display: flex; gap: .3rem; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 12px; padding: .3rem;
+    box-shadow: var(--shadow); position: sticky; top: .5rem; z-index: 5;
+  }
+  nav button {
+    flex: 1; border: none; background: transparent; color: var(--muted);
+    padding: .55rem .4rem; border-radius: 9px; cursor: pointer;
+    font-size: .92rem; font-family: inherit; font-weight: 600;
+    transition: background .15s, color .15s;
+  }
+  nav button:hover { color: var(--text); background: var(--bg); }
+  nav button.active { background: var(--accent-soft); color: var(--accent); }
+
+  .panel { display: none; margin-top: 1.2rem; }
+  .panel.active { display: block; }
+
+  /* ── 卡片 ── */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.1rem 1.25rem; margin-bottom: 1rem;
+    box-shadow: var(--shadow);
+  }
+  .card h3 { margin: 0 0 .3rem; font-size: 1.02rem; }
+  .card .hint { margin: 0 0 .8rem; color: var(--muted); font-size: .82rem; }
+  code {
+    background: var(--accent-soft); color: var(--accent);
+    padding: .08rem .35rem; border-radius: 5px; font-size: .85em;
+  }
+
+  /* ── 表單 ── */
+  label { display: block; margin: .8rem 0 .3rem; font-weight: 600; font-size: .88rem; }
+  label:first-of-type { margin-top: .2rem; }
+  input[type=text], input[type=password], select, textarea {
+    width: 100%; padding: .55rem .7rem; font-size: .92rem; font-family: inherit;
+    color: var(--text); background: var(--input-bg);
+    border: 1px solid var(--border); border-radius: 9px;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: 2px solid var(--accent); outline-offset: -1px;
+  }
+  textarea { min-height: 96px; resize: vertical; }
+  .key-row { display: flex; gap: .5rem; }
+  .key-row input { flex: 1; }
+
+  /* ── 按鈕 ── */
+  button.btn, .mode button, .key-row button {
+    font-family: inherit; font-size: .9rem; font-weight: 600; cursor: pointer;
+    border-radius: 9px; padding: .55rem 1.1rem;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    transition: background .15s, border-color .15s;
+  }
+  .btn-primary {
+    background: var(--accent) !important; border-color: var(--accent) !important;
+    color: #fff !important;
+  }
+  .btn-primary:hover { background: var(--accent-hover) !important; }
+  .btn-primary:disabled { opacity: .55; cursor: wait; }
+  button.btn:hover, .mode button:hover, .key-row button:hover { border-color: var(--accent); }
+  .btn-danger:hover { border-color: var(--danger); color: var(--danger); }
+  .save-bar { margin-top: 1.1rem; display: flex; align-items: center; gap: .8rem; }
+  .save-bar .note { color: var(--muted); font-size: .8rem; }
+
+  /* ── 開關 ── */
+  .switch-row { display: flex; align-items: center; gap: .6rem; margin-top: .9rem; }
+  .switch-row label { margin: 0; }
+  .switch { position: relative; width: 42px; height: 24px; flex: none; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .switch span {
+    position: absolute; inset: 0; border-radius: 999px; background: var(--border);
+    transition: background .15s; pointer-events: none;
+  }
+  .switch span::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff; transition: transform .15s;
+    box-shadow: 0 1px 2px rgba(0,0,0,.25);
+  }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(18px); }
+
+  /* ── 模式卡片 ── */
+  .mode {
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: .9rem 1rem; margin: .8rem 0; background: var(--input-bg);
+  }
+  .mode-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
+  .mode-head strong { font-size: .95rem; }
+  .mode-head span { display: flex; gap: .4rem; }
+  .mode button { padding: .35rem .8rem; font-size: .82rem; }
+  .add-row { display: flex; gap: .5rem; margin-top: .3rem; }
+  .add-row input { flex: 1; }
+
+  /* ── 檔案轉錄 ── */
+  input[type=file] {
+    width: 100%; padding: .8rem; font-size: .88rem; font-family: inherit;
+    color: var(--muted); background: var(--input-bg);
+    border: 1.5px dashed var(--border); border-radius: 10px; cursor: pointer;
+  }
+  input[type=file]:hover { border-color: var(--accent); }
+  input[type=file]::file-selector-button {
+    font-family: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 7px; padding: .4rem .8rem;
+    margin-right: .8rem; background: var(--surface); color: var(--text);
+  }
+  .transcribe-row { display: flex; gap: .5rem; align-items: center; margin-top: 1rem; }
+  #file_status { color: var(--muted); font-size: .85rem; }
+
+  /* ── 歷史表格 ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  th {
+    text-align: left; color: var(--muted); font-size: .78rem; font-weight: 600;
+    padding: .45rem .6rem; border-bottom: 1.5px solid var(--border); white-space: nowrap;
+  }
+  td { padding: .55rem .6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tbody tr:hover { background: var(--input-bg); }
+
+  /* ── 提示 ── */
+  #status {
+    position: fixed; top: 1rem; right: 1rem; z-index: 50;
+    background: var(--accent); color: #fff; padding: .55rem 1.1rem;
+    border-radius: 10px; font-size: .9rem; box-shadow: var(--shadow); display: none;
+  }
+  #status.error { background: var(--danger); }
 </style>
 </head>
 <body>
 <div id="status">已儲存</div>
-<h1>語音工具 設定</h1>
 
-<h2>API Keys（只存本機 config.json）</h2>
-<label>Groq API Key</label>
-<input type="password" id="groq_api_key">
-<label>OpenAI API Key</label>
-<input type="password" id="openai_api_key">
+<header>
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none">
+      <rect x="9" y="2.5" width="6" height="11" rx="3" fill="#fff"/>
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      <path d="M12 17.5v3M9 21h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div>
+    <h1>語音工具 設定</h1>
+    <p>僅本機可連（127.0.0.1）・API key 只存在本機 config.json</p>
+  </div>
+</header>
 
-<h2>轉錄與潤稿</h2>
-<label>STT 供應商</label>
-<select id="stt_provider">
-  <option value="groq">Groq（whisper-large-v3-turbo）</option>
-  <option value="openai">OpenAI（whisper-1）</option>
-</select>
-<label>潤稿 LLM 模型（Groq）</label>
-<input type="text" id="llm_model">
-<label>使用中的潤稿模式</label>
-<select id="active_mode"></select>
+<nav>
+  <button data-tab="tab-general" class="active">一般設定</button>
+  <button data-tab="tab-modes">潤稿模式</button>
+  <button data-tab="tab-file">檔案轉錄</button>
+  <button data-tab="tab-history">歷史記錄</button>
+</nav>
 
-<h2>快捷鍵與錄音</h2>
-<label>錄音快捷鍵（keyboard 套件鍵名，例：f9。避免用 right alt，會與 left alt 混觸）</label>
-<input type="text" id="hotkey">
-<label>錄音方式</label>
-<select id="record_mode">
-  <option value="hold">按住說話（放開結束）</option>
-  <option value="toggle">按一下開始、再按一下結束</option>
-</select>
-<label><input type="checkbox" id="sounds" style="width:auto"> 提示音</label>
+<!-- ═══ 一般設定 ═══ -->
+<section id="tab-general" class="panel active">
+  <div class="card">
+    <h3>API Keys</h3>
+    <p class="hint">語音與潤稿都透過你自己的 API key，不經過任何第三方伺服器。</p>
+    <label>Groq API Key（必填，轉錄與潤稿用）</label>
+    <div class="key-row">
+      <input type="password" id="groq_api_key" autocomplete="off">
+      <button type="button" data-peek="groq_api_key">顯示</button>
+    </div>
+    <label>OpenAI API Key（選填，僅切換 OpenAI 轉錄時需要）</label>
+    <div class="key-row">
+      <input type="password" id="openai_api_key" autocomplete="off">
+      <button type="button" data-peek="openai_api_key">顯示</button>
+    </div>
+  </div>
 
-<button id="save">儲存設定</button>
+  <div class="card">
+    <h3>轉錄與潤稿</h3>
+    <label>語音轉文字（STT）供應商</label>
+    <select id="stt_provider">
+      <option value="groq">Groq（whisper-large-v3-turbo，快）</option>
+      <option value="openai">OpenAI（whisper-1）</option>
+    </select>
+    <label>潤稿 LLM 模型（Groq）</label>
+    <input type="text" id="llm_model">
+    <label>使用中的潤稿模式（也可從系統匣「模式」切換）</label>
+    <select id="active_mode"></select>
+  </div>
 
-<h2>潤稿模式</h2>
-<p style="color:#666;font-size:.85rem">模式內容第一行可寫 <code>lang: en</code>
-指定該模式的轉錄語言（不寫 = 中文）。</p>
-<div id="modes"></div>
-<label>新增模式名稱</label>
-<input type="text" id="new_mode_name" placeholder="例如：翻譯成英文">
-<button id="add_mode">新增模式</button>
+  <div class="card">
+    <h3>快捷鍵與錄音</h3>
+    <label>錄音快捷鍵</label>
+    <input type="text" id="hotkey">
+    <p class="hint" style="margin-top:.3rem">keyboard 套件鍵名，例：<code>f9</code>。
+    避免用 <code>right alt</code> 等修飾鍵——會與另一側的鍵混觸。</p>
+    <label>錄音方式</label>
+    <select id="record_mode">
+      <option value="hold">按住說話（放開結束）</option>
+      <option value="toggle">按一下開始、再按一下結束</option>
+    </select>
+    <div class="switch-row">
+      <div class="switch"><input type="checkbox" id="sounds"><span></span></div>
+      <label for="sounds">提示音（開始／結束／錯誤）</label>
+    </div>
+  </div>
 
-<h2>檔案轉錄</h2>
-<label>選擇語音檔（wav / mp3 / m4a / ogg / flac / webm，≤24MB）</label>
-<input type="file" id="audio_file"
-       accept=".wav,.mp3,.m4a,.ogg,.flac,.webm,audio/*">
-<label>語言</label>
-<select id="file_lang">
-  <option value="mode">跟著目前模式</option>
-  <option value="zh">中文</option>
-  <option value="en">英文</option>
-  <option value="auto">自動偵測</option>
-</select>
-<button id="transcribe_file">開始轉錄</button>
-<span id="file_status"></span>
-<textarea id="file_result" placeholder="轉錄結果會顯示在這裡"></textarea>
-<button id="copy_result">複製結果</button>
+  <div class="save-bar">
+    <button id="save" class="btn btn-primary">儲存設定</button>
+    <span class="note">儲存後立即生效，不需重啟</span>
+  </div>
+</section>
 
-<h2>最近記錄</h2>
-<button id="reload_history">重新整理</button>
-<table id="history">
-  <thead><tr><th>時間</th><th>模式</th><th>原始轉錄</th><th>潤稿後</th></tr></thead>
-  <tbody></tbody>
-</table>
+<!-- ═══ 潤稿模式 ═══ -->
+<section id="tab-modes" class="panel">
+  <div class="card">
+    <h3>潤稿模式</h3>
+    <p class="hint">每個模式就是一段 system prompt，決定聽寫後怎麼潤稿。空內容 = 不潤稿直接輸出。
+    第一行可寫 <code>lang: en</code> 指定該模式的轉錄語言（不寫 = 中文）。</p>
+    <div id="modes"></div>
+    <label>新增模式</label>
+    <div class="add-row">
+      <input type="text" id="new_mode_name" placeholder="輸入模式名稱，例如：翻譯成英文">
+      <button id="add_mode" class="btn">新增</button>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 檔案轉錄 ═══ -->
+<section id="tab-file" class="panel">
+  <div class="card">
+    <h3>檔案轉錄</h3>
+    <p class="hint">上傳語音檔轉成逐字稿（只轉錄、不潤稿）。支援 wav / mp3 / m4a / ogg / flac / webm，
+    單檔上限 24MB（約 25 分鐘的 m4a）。</p>
+    <input type="file" id="audio_file" accept=".wav,.mp3,.m4a,.ogg,.flac,.webm,audio/*">
+    <label>轉錄語言</label>
+    <select id="file_lang">
+      <option value="mode">跟著目前模式</option>
+      <option value="zh">中文</option>
+      <option value="en">英文</option>
+      <option value="auto">自動偵測</option>
+    </select>
+    <div class="transcribe-row">
+      <button id="transcribe_file" class="btn btn-primary">開始轉錄</button>
+      <span id="file_status"></span>
+    </div>
+    <label>轉錄結果</label>
+    <textarea id="file_result" style="min-height:170px" placeholder="轉錄結果會顯示在這裡"></textarea>
+    <div class="transcribe-row">
+      <button id="copy_result" class="btn">複製結果</button>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 歷史記錄 ═══ -->
+<section id="tab-history" class="panel">
+  <div class="card">
+    <h3>最近記錄</h3>
+    <p class="hint">最近 20 筆聽寫與檔案轉錄，原始轉錄與潤稿後對照。切到此頁自動更新。</p>
+    <div class="table-wrap">
+      <table id="history">
+        <thead><tr><th>時間</th><th>模式</th><th>原始轉錄</th><th>潤稿後</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="transcribe-row">
+      <button id="reload_history" class="btn">重新整理</button>
+    </div>
+  </div>
+</section>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -99,11 +306,39 @@ const esc = (s) => String(s ?? "").replace(
 const FIELDS = ["groq_api_key", "openai_api_key", "stt_provider",
                 "llm_model", "hotkey", "record_mode", "active_mode"];
 
-function flash(msg) {
+function flash(msg, isError) {
   const el = $("status");
   el.textContent = msg;
+  el.classList.toggle("error", !!isError);
   el.style.display = "block";
-  setTimeout(() => { el.style.display = "none"; }, 1500);
+  clearTimeout(flash._t);
+  flash._t = setTimeout(() => { el.style.display = "none"; }, isError ? 3000 : 1500);
+}
+
+/* ── 頁籤切換 ── */
+for (const btn of document.querySelectorAll("nav button")) {
+  btn.onclick = () => {
+    for (const b of document.querySelectorAll("nav button"))
+      b.classList.toggle("active", b === btn);
+    for (const p of document.querySelectorAll(".panel"))
+      p.classList.toggle("active", p.id === btn.dataset.tab);
+    location.hash = btn.dataset.tab;
+    if (btn.dataset.tab === "tab-history") loadHistory();
+  };
+}
+if (location.hash) {
+  const btn = document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`);
+  if (btn) btn.onclick();
+}
+
+/* ── API key 顯示/隱藏 ── */
+for (const btn of document.querySelectorAll("[data-peek]")) {
+  btn.onclick = () => {
+    const input = $(btn.dataset.peek);
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.textContent = show ? "隱藏" : "顯示";
+  };
 }
 
 async function loadConfig() {
@@ -126,7 +361,7 @@ async function saveConfig() {
     flash("已儲存，立即生效");
   } else {
     const err = await resp.json().catch(() => ({}));
-    flash("儲存失敗：" + (err.detail || resp.status));
+    flash("儲存失敗：" + (err.detail || resp.status), true);
   }
 }
 
@@ -144,7 +379,7 @@ async function loadModes() {
     div.innerHTML = `
       <div class="mode-head"><strong></strong>
         <span><button class="save-mode">儲存</button>
-        <button class="del-mode">刪除</button></span></div>
+        <button class="del-mode btn-danger">刪除</button></span></div>
       <textarea></textarea>`;
     div.querySelector("strong").textContent = m.name;
     div.querySelector("textarea").value = m.prompt;
@@ -162,7 +397,7 @@ async function loadModes() {
                   {method: "DELETE"});
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
-        flash("刪除失敗：" + (err.detail || resp.status));
+        flash("刪除失敗：" + (err.detail || resp.status), true);
         return;
       }
       await loadModes();
@@ -189,7 +424,7 @@ $("add_mode").onclick = async () => {
   });
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({}));
-    flash("新增失敗：" + (err.detail || resp.status));
+    flash("新增失敗：" + (err.detail || resp.status), true);
     return;
   }
   $("new_mode_name").value = "";
@@ -197,7 +432,7 @@ $("add_mode").onclick = async () => {
 };
 $("transcribe_file").onclick = async () => {
   const f = $("audio_file").files[0];
-  if (!f) { flash("請先選擇檔案"); return; }
+  if (!f) { flash("請先選擇檔案", true); return; }
   const btn = $("transcribe_file");
   btn.disabled = true;
   $("file_status").textContent = "轉錄中…（大檔可能需要一兩分鐘）";
@@ -209,7 +444,7 @@ $("transcribe_file").onclick = async () => {
     const body = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       $("file_status").textContent = "";
-      flash("轉錄失敗：" + (body.detail || resp.status));
+      flash("轉錄失敗：" + (body.detail || resp.status), true);
       return;
     }
     $("file_result").value = body.text;
@@ -226,9 +461,9 @@ $("copy_result").onclick = async () => {
 $("reload_history").onclick = loadHistory;
 
 (async () => {
-  try { await loadModes(); } catch (e) { flash("載入模式失敗"); }
-  try { await loadConfig(); } catch (e) { flash("載入設定失敗"); }
-  try { await loadHistory(); } catch (e) { flash("載入記錄失敗"); }
+  try { await loadModes(); } catch (e) { flash("載入模式失敗", true); }
+  try { await loadConfig(); } catch (e) { flash("載入設定失敗", true); }
+  try { await loadHistory(); } catch (e) { flash("載入記錄失敗", true); }
 })();
 </script>
 </body>
