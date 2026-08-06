@@ -14,6 +14,20 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 MAX_UPLOAD_BYTES = 24 * 1024 * 1024  # Groq 單檔上限 25MB，留餘裕
 
 
+def _upstream_detail(exc):
+    """把上游 API 的真實錯誤訊息透出來，不要用通用訊息蓋掉真因
+    （例如 Groq 回 400 說檔案格式不支援，蓋成「請檢查網路與 API key」會誤導）。"""
+    resp = getattr(exc, "response", None)
+    if resp is not None:
+        try:
+            msg = resp.json()["error"]["message"]
+        except Exception:
+            msg = (resp.text or "").strip()[:200]
+        if msg:
+            return f"轉錄失敗（{resp.status_code}）：{msg}"
+    return f"轉錄失敗：{type(exc).__name__} {exc}"[:300]
+
+
 def _validate_mode_name(name):
     if (not name.strip() or "/" in name or "\\" in name
             or ".." in name or ":" in name):
@@ -113,10 +127,8 @@ def create_app(config_path, mode_store, history_path, on_config_change=None,
         tmp.write_bytes(data)
         try:
             text = transcribe_fn(tmp, cfg)
-        except Exception:
-            raise HTTPException(
-                status_code=502, detail="轉錄失敗，請檢查網路與 API key"
-            )
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=_upstream_detail(e))
         finally:
             tmp.unlink(missing_ok=True)
         try:

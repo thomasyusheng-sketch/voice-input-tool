@@ -268,3 +268,44 @@ def test_transcribe_stt_failure_returns_502_and_cleans_tmp(tmp_path):
     assert resp.status_code == 502
     import glob, tempfile
     assert glob.glob(str(Path(tempfile.gettempdir()) / "voicetool_*")) == []
+
+
+def test_transcribe_error_surfaces_upstream_message(tmp_path):
+    """上游真實錯誤要透出來，不能被「請檢查網路與 API key」蓋掉——
+    那句通用訊息曾讓「副檔名大寫被拒」的真因完全看不出來。"""
+    class FakeResponse:
+        status_code = 400
+
+        def json(self):
+            return {"error": {"message": "file must be one of the following types"}}
+
+    class UpstreamError(Exception):
+        response = FakeResponse()
+
+    def bad_stt(path, cfg):
+        raise UpstreamError()
+
+    client, _ = _client_with_stt(tmp_path, bad_stt)
+    resp = client.post(
+        "/api/transcribe",
+        files={"file": ("a.wav", b"data", "audio/wav")},
+        data={"language": "zh"},
+    )
+    assert resp.status_code == 502
+    detail = resp.json()["detail"]
+    assert "file must be one of the following types" in detail
+    assert "400" in detail
+
+
+def test_transcribe_error_without_response_still_readable(tmp_path):
+    def bad_stt(path, cfg):
+        raise ConnectionError("network unreachable")
+
+    client, _ = _client_with_stt(tmp_path, bad_stt)
+    resp = client.post(
+        "/api/transcribe",
+        files={"file": ("a.wav", b"data", "audio/wav")},
+        data={"language": "zh"},
+    )
+    assert resp.status_code == 502
+    assert "network unreachable" in resp.json()["detail"]

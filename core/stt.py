@@ -25,14 +25,21 @@ def transcribe(audio_path, cfg):
         data["prompt"] = cfg["stt_prompt"]
 
     audio_path = Path(audio_path)
-    mime = mimetypes.guess_type(audio_path.name)[0] or "application/octet-stream"
+    # Groq/OpenAI 依副檔名判斷格式且大小寫敏感（手機錄音常存成 .M4A），
+    # 送出前一律轉小寫，否則會被回 400 unsupported file type。
+    send_name = audio_path.stem + audio_path.suffix.lower()
+    mime = mimetypes.guess_type(send_name)[0] or "application/octet-stream"
+    # 大檔（會議錄音等）上傳與轉錄都要更久，逾時依檔案大小放寬；
+    # 聽寫短句遠小於 1MB，維持原本的 60 秒。
+    size_mb = audio_path.stat().st_size / (1024 * 1024)
+    timeout = max(60, int(size_mb * 20))
     with open(audio_path, "rb") as f:
         resp = httpx.post(
             url,
             headers={"Authorization": f"Bearer {key}"},
-            files={"file": (audio_path.name, f, mime)},
+            files={"file": (send_name, f, mime)},
             data=data,
-            timeout=60,
+            timeout=timeout,
         )
     resp.raise_for_status()
     return resp.json()["text"].strip()
